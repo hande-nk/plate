@@ -13,6 +13,8 @@ import { clueAfterSave } from "@/lib/clueAfterSave";
 import { Usuals } from "@/components/Usuals";
 import Link from "next/link";
 import { MissingDish, type LibraryDish } from "@/components/MissingDish";
+import { TapPlate } from "@/components/TapPlate";
+import type { Scored } from "@/core/spot";
 
 type Dish = { id: number; name: string; kcal: number; protein_g: number | null; carbs_g: number | null; fat_g: number | null; count_per_serving: number | null };
 const HALLS: { id: Hall; label: string } [] = [
@@ -52,6 +54,8 @@ export default function LogPage() {
     const [dishes, setDishes] = useState<Dish[]> ([]);
     const [photo, setPhoto] = useState<File | null>(null);
     const [hideNumbers, setHideNumbers] = useState(false);
+    const [full, setFull] = useState<Scored[]>([]);
+    const priorRef = useRef<ReturnType<typeof buildPrior> | null>(null);
 
 
     function call<T>(msg: object): Promise<T> {
@@ -116,6 +120,11 @@ export default function LogPage() {
             return next;
         })
     }
+    async function rankCrop(cropUrl: string) {
+        const res = await call<{ ms: number; out: ClipOut }>({ type: "run", imageUrl: cropUrl, labels: dishes.map((d) => d.name) });
+        const sims = toSims(res.out, dishes.map((d) => ({ id: String(d.id), name: d.name })));
+        return scoreDishes(sims, priorRef.current!);
+    }
 
     function setPortion(id: number, portion: number) {
         setPicked((prev) => {
@@ -156,6 +165,8 @@ export default function LogPage() {
             const { data: past } = await supabase.from("meals").select("dish_id").not("dish_id", "is", null);
             const prior = buildPrior((past ?? []).map((m) => String(m.dish_id)), Object.keys(sims));
             const scored = scoreDishes(sims, prior);
+            priorRef.current = prior;
+            setFull(scored);
 
             const byId = new Map(dishes.map((d) => [String(d.id), d]));
             //Show the top 8
@@ -264,12 +275,6 @@ export default function LogPage() {
                         aria-pressed={selected}
                         onClick={() => setHall(h.id)}
                         className="choice"
-                        // style={{
-                        // minHeight: "var(--tap)", borderRadius: "var(--radius-control)",
-                        // fontSize: 15, fontFamily: "inherit", cursor: "pointer", color: "var(--ink)",
-                        // border: selected ? "1px solid var(--matcha-line)" : "1px solid var(--hairline)",
-                        // background: selected ? "var(--matcha)" : "var(--card)",
-                        // }}
                     >
                         {h.label}
                     </button>
@@ -292,7 +297,14 @@ export default function LogPage() {
                     className={notice.kind === "error" ? "alert" : "ok"}>{notice.text}</div>
             )}
 
-            {image && <img src={image} alt="" style={{width: "100%", borderRadius: 14}} /> }
+            {image && (ranked.length > 0 ? (
+                <TapPlate imageUrl={image} full={full} pickedIds={[...picked.keys()]}
+                    dishesById={new Map(dishes.map((d) => [String(d.id), d]))} rankCrop={rankCrop}
+                    onPick={(d) => {
+                        setRanked((r) => r.some((x) => x.dish.id === d.id) ? r : [...r, { dish: d, p: -2 }]);
+                        setPicked((prev) => new Map(prev).set(d.id, 1));
+                    }} />
+            ) : <img src={image} alt="" style={{ width: "100%", borderRadius: 14 }} />)}
             <Usuals />
             <Link href="/snack" className="muted" style={{ fontSize: 15, minHeight: 44, display: "flex", alignItems: "center" }}>
                 Packaged snack? Read the label →
@@ -312,7 +324,7 @@ export default function LogPage() {
                                     textAlign: "left", cursor: "pointer", fontFamily: "inherit",
                                 }}>
                             <div style={{ fontWeight: 500}}>{dish.name}</div>
-                            <div className="muted">{!hideNumbers && `${dish.kcal} kcal • `}{p < 0 ? "added by search" : `${Math.round(p * 100)}% match`}</div>
+                            <div className="muted">{!hideNumbers && `${dish.kcal} kcal • `}{p === -2 ? "found where you tapped" : p < 0 ? "added by search" : `${Math.round(p * 100)}% match`}</div>
                         </button>
 
 
@@ -325,12 +337,6 @@ export default function LogPage() {
                                             aria-pressed={portion === o.value}
                                             onClick={() => setPortion(dish.id, o.value)}
                                             className="choice"
-                                            // style={{
-                                            //     minHeight: "var(--tap)", borderRadius: "var(--radius-control)",
-                                            //     fontSize: 15, fontFamily: "inherit", cursor: "pointer", color: "var(--ink)",
-                                            //     border: chosen ? "1px solid var(--matcha-line)" : "1px solid var(--hairline)",
-                                            //     background: chosen ? "var(--matcha)" : "var(--card)",
-                                            //     }} 
                                         >
                                             {o.label}
                                         </button>
@@ -354,7 +360,6 @@ export default function LogPage() {
                         setRanked((r) => r.some((x) => x.dish.id === d.id) ? r : [...r, { dish: d, p: -1 }]);
                         setPicked((prev) => new Map(prev).set(d.id, 1));
                     }}
-                    hideNumbers={hideNumbers}
                 />
             )}
             <div className="q">When did you eat?</div>
