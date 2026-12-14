@@ -48,7 +48,7 @@ export function editionPicks(i: EditionInput): Edition {
     const before = i.plates.filter((p) => dayIn(p.at) < i.weekOf);
 
     // 2. Best meal: a running winner
-    const RANK: Record<Feeling, number> = { energized: 2, satisfied: 1, heavy: 0, hungry: 0 };
+    const RANK: Record<Feeling, number> = { energized: 2, satisfied: 1, heavy: 0, hungry: 0, focused: 2, better: 2, cozy: 1};
     let best: EditionPlate | null = null;
     for (const p of week) {
         if (p.feeling === null || !GOOD.includes(p.feeling) || p.dishes.length === 0) continue;

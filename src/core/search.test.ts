@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { normalize, withinOne, searchDishes, type SearchDish } from "./spot";
+import { normalize, withinOne, searchDishes, type SearchDish } from "./search";
 
 const D: SearchDish[] = [
     { id: 1, name: "Broccoli", hall: "Dewick" },

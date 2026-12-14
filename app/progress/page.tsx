@@ -36,7 +36,7 @@ function mondayOf(today: string) {                       // "YYYY-MM-DD" of this
 }
 const fmtKg = (x: number) => `${x > 0 ? "+" : x < 0 ? "−" : ""}${Math.abs(x).toFixed(1)} kg`;
 const HALLS: Record<string, string> = { carm: "Carm", dewick: "Dewick", hodge: "Hodgdon", kindlevan: "Kindlevan" };
-const LETTER: Record<Feeling, string> = { energized: "E", satisfied: "S", heavy: "H", hungry: "Hu" };
+const LETTER: Record<Feeling, string> = { energized: "E", focused: "F", satisfied: "S", cozy: "C", better: "B", heavy: "H", hungry: "Hu" };
 
 function Card({ children, dark = false }: { children: React.ReactNode; dark?: boolean }) {
   return (
